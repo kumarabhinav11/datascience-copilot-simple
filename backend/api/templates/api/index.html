@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Django + React Query Explorer</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        line-height: 1.5;
+        color: #0f172a;
+        background-color: #f1f5f9;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; }
+      .page { max-width: 1080px; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
+      .header { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 1.5rem; }
+      .eyebrow { margin: 0 0 0.25rem; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #2563eb; }
+      h1 { margin: 0; font-size: 1.85rem; line-height: 1.2; }
+      h2 { margin: 0 0 1rem; font-size: 1.1rem; }
+      .subtitle { margin: 0.35rem 0 0; color: #475569; font-size: 0.95rem; }
+      .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.25rem; margin-bottom: 1rem; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }
+      .controls-grid, .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.9rem; }
+      .search-field, .span-2 { grid-column: span 2; }
+      @media (max-width: 640px) {
+        .search-field, .span-2 { grid-column: span 1; }
+        .header { flex-direction: column; }
+      }
+      label { display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.82rem; font-weight: 600; color: #334155; }
+      input, select { width: 100%; padding: 0.52rem 0.65rem; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; font-size: 0.9rem; color: #0f172a; background: #fff; }
+      input:focus, select:focus { outline: 2px solid #93c5fd; border-color: #2563eb; }
+      .controls-footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; margin-top: 1rem; padding-top: 0.9rem; border-top: 1px solid #f1f5f9; }
+      .checkbox-label { flex-direction: row; align-items: center; gap: 0.5rem; cursor: pointer; }
+      .checkbox-label input { width: auto; }
+      .query-meta { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+      .query-pill { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.3rem 0.6rem; font-size: 0.8rem; color: #1e293b; max-width: 100%; overflow-x: auto; }
+      .btn { border: none; border-radius: 8px; padding: 0.55rem 0.95rem; font: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer; }
+      .btn-primary { background: #2563eb; color: #ffffff; }
+      .btn-primary:hover { background: #1d4ed8; }
+      .btn-ghost { background: #f1f5f9; color: #334155; }
+      .btn-ghost:hover { background: #e2e8f0; }
+      .form-actions { margin-top: 1rem; display: flex; justify-content: flex-end; }
+      .alert { border-radius: 10px; padding: 0.85rem 1rem; margin-bottom: 1rem; font-size: 0.9rem; }
+      .alert-error { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+      .results-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.9rem; font-size: 0.9rem; }
+      .muted { color: #64748b; }
+      .table-wrap { overflow-x: auto; }
+      table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+      th, td { text-align: left; padding: 0.75rem 0.6rem; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
+      th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: #64748b; }
+      .num { text-align: right; white-space: nowrap; }
+      .item-name { font-weight: 600; color: #0f172a; }
+      .item-desc { font-size: 0.82rem; color: #64748b; margin-top: 0.15rem; }
+      .tag { display: inline-block; background: #f1f5f9; color: #334155; padding: 0.15rem 0.55rem; border-radius: 999px; font-size: 0.78rem; font-weight: 600; }
+      .badge { display: inline-block; padding: 0.15rem 0.55rem; border-radius: 999px; font-size: 0.78rem; font-weight: 600; text-transform: capitalize; }
+      .badge-active { background: #dcfce7; color: #166534; }
+      .badge-draft { background: #fef9c3; color: #854d0e; }
+      .badge-archived { background: #e2e8f0; color: #475569; }
+      .out-of-stock { color: #dc2626; font-weight: 600; }
+      .btn-delete { background: transparent; border: 1px solid #fecaca; color: #dc2626; border-radius: 6px; padding: 0.25rem 0.55rem; font-size: 0.8rem; cursor: pointer; }
+      .btn-delete:hover { background: #fef2f2; }
+      .empty-state { text-align: center; padding: 2rem 1rem; color: #64748b; }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script>
+      (function () {
+        if (!window.React || !window.ReactDOM) {
+          document.getElementById("root").innerHTML =
+            '<div class="page"><div class="alert alert-error">Failed to load React CDN scripts. Check your internet connection and refresh.</div></div>';
+          return;
+        }
+
+        const { useEffect, useMemo, useState } = React;
+        const h = React.createElement;
+
+        const DEFAULT_FILTERS = {
+          q: "",
+          category: "all",
+          status: "all",
+          minPrice: "",
+          maxPrice: "",
+          inStock: false,
+          sort: "-created_at",
+        };
+
+        const EMPTY_FORM = {
+          name: "",
+          category: "Electronics",
+          status: "active",
+          price: "",
+          stock: "10",
+          description: "",
+        };
+
+        function buildQueryString(filters) {
+          const params = new URLSearchParams();
+          if (filters.q.trim()) params.set("q", filters.q.trim());
+          if (filters.category !== "all") params.set("category", filters.category);
+          if (filters.status !== "all") params.set("status", filters.status);
+          if (filters.minPrice !== "") params.set("min_price", filters.minPrice);
+          if (filters.maxPrice !== "") params.set("max_price", filters.maxPrice);
+          if (filters.inStock) params.set("in_stock", "true");
+          if (filters.sort && filters.sort !== "-created_at") {
+            params.set("sort", filters.sort);
+          }
+          return params.toString();
+        }
+
+        function App() {
+          const [filters, setFilters] = useState(DEFAULT_FILTERS);
+          const [debouncedText, setDebouncedText] = useState({
+            q: "",
+            minPrice: "",
+            maxPrice: "",
+          });
+          const [items, setItems] = useState([]);
+          const [categories, setCategories] = useState([]);
+          const [counts, setCounts] = useState({ count: 0, total: 0 });
+          const [loading, setLoading] = useState(true);
+          const [error, setError] = useState("");
+          const [refreshTick, setRefreshTick] = useState(0);
+
+          const [showForm, setShowForm] = useState(false);
+          const [formData, setFormData] = useState(EMPTY_FORM);
+          const [formError, setFormError] = useState("");
+          const [submitting, setSubmitting] = useState(false);
+
+          useEffect(() => {
+            const timer = setTimeout(() => {
+              setDebouncedText({
+                q: filters.q,
+                minPrice: filters.minPrice,
+                maxPrice: filters.maxPrice,
+              });
+            }, 250);
+            return () => clearTimeout(timer);
+          }, [filters.q, filters.minPrice, filters.maxPrice]);
+
+          const activeFilters = useMemo(
+            () => ({
+              ...filters,
+              q: debouncedText.q,
+              minPrice: debouncedText.minPrice,
+              maxPrice: debouncedText.maxPrice,
+            }),
+            [filters, debouncedText]
+          );
+
+          const queryString = useMemo(
+            () => buildQueryString(activeFilters),
+            [activeFilters]
+          );
+          const endpointPath = queryString ? `/api/items/?${queryString}` : "/api/items/";
+
+          useEffect(() => {
+            const controller = new AbortController();
+            async function fetchItems() {
+              setLoading(true);
+              setError("");
+              try {
+                const res = await fetch(endpointPath, { signal: controller.signal });
+                const data = await res.json();
+                if (!res.ok) {
+                  throw new Error(data.error || `Request failed with status ${res.status}`);
+                }
+                setItems(data.results || []);
+                setCategories(data.categories || []);
+                setCounts({ count: data.count ?? 0, total: data.total_count ?? 0 });
+              } catch (err) {
+                if (err.name === "AbortError") return;
+                setError(err.message || "Could not reach Django API.");
+              } finally {
+                if (!controller.signal.aborted) setLoading(false);
+              }
+            }
+            fetchItems();
+            return () => controller.abort();
+          }, [endpointPath, refreshTick]);
+
+          function updateFilter(key, value) {
+            setFilters((prev) => ({ ...prev, [key]: value }));
+          }
+
+          function resetFilters() {
+            setFilters(DEFAULT_FILTERS);
+            setDebouncedText({ q: "", minPrice: "", maxPrice: "" });
+          }
+
+          async function handleCreateItem(e) {
+            e.preventDefault();
+            setFormError("");
+            setSubmitting(true);
+            try {
+              const res = await fetch("/api/items/", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  ...formData,
+                  price: Number(formData.price),
+                  stock: Number(formData.stock || 0),
+                }),
+              });
+              const data = await res.json();
+              if (!res.ok) {
+                throw new Error(data.error || "Failed to create item.");
+              }
+              setFormData(EMPTY_FORM);
+              setShowForm(false);
+              setRefreshTick((t) => t + 1);
+            } catch (err) {
+              setFormError(err.message);
+            } finally {
+              setSubmitting(false);
+            }
+          }
+
+          async function handleDeleteItem(id) {
+            try {
+              const res = await fetch(`/api/items/${id}/`, { method: "DELETE" });
+              if (!res.ok) {
+                const data = await res.json().catch(() => ({}));
+                throw new Error(data.error || "Failed to delete item.");
+              }
+              setRefreshTick((t) => t + 1);
+            } catch (err) {
+              setError(err.message);
+            }
+          }
+
+          return h(
+            "div",
+            { className: "page" },
+            h(
+              "header",
+              { className: "header" },
+              h(
+                "div",
+                null,
+                h("p", { className: "eyebrow" }, "React + Python Django"),
+                h("h1", null, "Basic Query Explorer"),
+                h(
+                  "p",
+                  { className: "subtitle" },
+                  "Filter, search, sort, and manage SQLite records via a Django ORM REST endpoint."
+                )
+              ),
+              h(
+                "button",
+                {
+                  type: "button",
+                  className: "btn btn-primary",
+                  onClick: () => setShowForm((v) => !v),
+                },
+                showForm ? "Close Form" : "+ Add Item"
+              )
+            ),
+
+            showForm &&
+              h(
+                "form",
+                { className: "card form-card", onSubmit: handleCreateItem },
+                h("h2", null, "Add New Item"),
+                formError && h("div", { className: "alert alert-error" }, formError),
+                h(
+                  "div",
+                  { className: "form-grid" },
+                  h(
+                    "label",
+                    null,
+                    "Name *",
+                    h("input", {
+                      required: true,
+                      value: formData.name,
+                      onChange: (e) => setFormData({ ...formData, name: e.target.value }),
+                      placeholder: "e.g. Wireless Mouse",
+                    })
+                  ),
+                  h(
+                    "label",
+                    null,
+                    "Category *",
+                    h("input", {
+                      required: true,
+                      value: formData.category,
+                      onChange: (e) => setFormData({ ...formData, category: e.target.value }),
+                      placeholder: "e.g. Electronics",
+                    })
+                  ),
+                  h(
+                    "label",
+                    null,
+                    "Status",
+                    h(
+                      "select",
+                      {
+                        value: formData.status,
+                        onChange: (e) => setFormData({ ...formData, status: e.target.value }),
+                      },
+                      h("option", { value: "active" }, "Active"),
+                      h("option", { value: "draft" }, "Draft"),
+                      h("option", { value: "archived" }, "Archived")
+                    )
+                  ),
+                  h(
+                    "label",
+                    null,
+                    "Price ($) *",
+                    h("input", {
+                      required: true,
+                      type: "number",
+                      min: "0",
+                      step: "0.01",
+                      value: formData.price,
+                      onChange: (e) => setFormData({ ...formData, price: e.target.value }),
+                      placeholder: "49.99",
+                    })
+                  ),
+                  h(
+                    "label",
+                    null,
+                    "Stock",
+                    h("input", {
+                      type: "number",
+                      min: "0",
+                      step: "1",
+                      value: formData.stock,
+                      onChange: (e) => setFormData({ ...formData, stock: e.target.value }),
+                    })
+                  ),
+                  h(
+                    "label",
+                    { className: "span-2" },
+                    "Description",
+                    h("input", {
+                      value: formData.description,
+                      onChange: (e) => setFormData({ ...formData, description: e.target.value }),
+                      placeholder: "Short searchable description",
+                    })
+                  )
+                ),
+                h(
+                  "div",
+                  { className: "form-actions" },
+                  h(
+                    "button",
+                    { type: "submit", className: "btn btn-primary", disabled: submitting },
+                    submitting ? "Saving..." : "Save Item"
+                  )
+                )
+              ),
+
+            h(
+              "section",
+              { className: "card controls-card" },
+              h(
+                "div",
+                { className: "controls-grid" },
+                h(
+                  "label",
+                  { className: "search-field" },
+                  "Search (q)",
+                  h("input", {
+                    type: "search",
+                    value: filters.q,
+                    onChange: (e) => updateFilter("q", e.target.value),
+                    placeholder: "Search name, description, or category...",
+                  })
+                ),
+                h(
+                  "label",
+                  null,
+                  "Category",
+                  h(
+                    "select",
+                    {
+                      value: filters.category,
+                      onChange: (e) => updateFilter("category", e.target.value),
+                    },
+                    h("option", { value: "all" }, "All categories"),
+                    categories.map((cat) => h("option", { key: cat, value: cat }, cat))
+                  )
+                ),
+                h(
+                  "label",
+                  null,
+                  "Status",
+                  h(
+                    "select",
+                    {
+                      value: filters.status,
+                      onChange: (e) => updateFilter("status", e.target.value),
+                    },
+                    h("option", { value: "all" }, "All statuses"),
+                    h("option", { value: "active" }, "Active"),
+                    h("option", { value: "draft" }, "Draft"),
+                    h("option", { value: "archived" }, "Archived")
+                  )
+                ),
+                h(
+                  "label",
+                  null,
+                  "Min Price",
+                  h("input", {
+                    type: "number",
+                    min: "0",
+                    step: "0.01",
+                    value: filters.minPrice,
+                    onChange: (e) => updateFilter("minPrice", e.target.value),
+                    placeholder: "0",
+                  })
+                ),
+                h(
+                  "label",
+                  null,
+                  "Max Price",
+                  h("input", {
+                    type: "number",
+                    min: "0",
+                    step: "0.01",
+                    value: filters.maxPrice,
+                    onChange: (e) => updateFilter("maxPrice", e.target.value),
+                    placeholder: "500",
+                  })
+                ),
+                h(
+                  "label",
+                  null,
+                  "Sort By",
+                  h(
+                    "select",
+                    {
+                      value: filters.sort,
+                      onChange: (e) => updateFilter("sort", e.target.value),
+                    },
+                    h("option", { value: "-created_at" }, "Newest first"),
+                    h("option", { value: "created_at" }, "Oldest first"),
+                    h("option", { value: "name" }, "Name (A-Z)"),
+                    h("option", { value: "-name" }, "Name (Z-A)"),
+                    h("option", { value: "price" }, "Price (low to high)"),
+                    h("option", { value: "-price" }, "Price (high to low)"),
+                    h("option", { value: "-stock" }, "Stock (high to low)")
+                  )
+                )
+              ),
+              h(
+                "div",
+                { className: "controls-footer" },
+                h(
+                  "label",
+                  { className: "checkbox-label" },
+                  h("input", {
+                    type: "checkbox",
+                    checked: filters.inStock,
+                    onChange: (e) => updateFilter("inStock", e.target.checked),
+                  }),
+                  "In stock only (stock > 0)"
+                ),
+                h(
+                  "div",
+                  { className: "query-meta" },
+                  h("code", { className: "query-pill" }, `GET ${endpointPath}`),
+                  h(
+                    "button",
+                    { type: "button", className: "btn btn-ghost", onClick: resetFilters },
+                    "Reset"
+                  )
+                )
+              )
+            ),
+
+            error && h("div", { className: "alert alert-error" }, error),
+
+            h(
+              "section",
+              { className: "card results-card" },
+              h(
+                "div",
+                { className: "results-header" },
+                h(
+                  "span",
+                  null,
+                  "Showing ",
+                  h("strong", null, counts.count),
+                  " of ",
+                  h("strong", null, counts.total),
+                  " items"
+                ),
+                loading && h("span", { className: "muted" }, "Querying Django...")
+              ),
+              !loading && items.length === 0
+                ? h(
+                    "div",
+                    { className: "empty-state" },
+                    "No items match your current query. Try clearing some filters or adding a new item."
+                  )
+                : h(
+                    "div",
+                    { className: "table-wrap" },
+                    h(
+                      "table",
+                      null,
+                      h(
+                        "thead",
+                        null,
+                        h(
+                          "tr",
+                          null,
+                          h("th", null, "Name"),
+                          h("th", null, "Category"),
+                          h("th", null, "Status"),
+                          h("th", { className: "num" }, "Price"),
+                          h("th", { className: "num" }, "Stock"),
+                          h("th", null)
+                        )
+                      ),
+                      h(
+                        "tbody",
+                        null,
+                        items.map((item) =>
+                          h(
+                            "tr",
+                            { key: item.id },
+                            h(
+                              "td",
+                              null,
+                              h("div", { className: "item-name" }, item.name),
+                              item.description &&
+                                h("div", { className: "item-desc" }, item.description)
+                            ),
+                            h("td", null, h("span", { className: "tag" }, item.category)),
+                            h(
+                              "td",
+                              null,
+                              h("span", { className: `badge badge-${item.status}` }, item.status)
+                            ),
+                            h("td", { className: "num" }, `$${item.price.toFixed(2)}`),
+                            h(
+                              "td",
+                              { className: "num" },
+                              h(
+                                "span",
+                                { className: item.stock === 0 ? "out-of-stock" : "" },
+                                item.stock
+                              )
+                            ),
+                            h(
+                              "td",
+                              { className: "num" },
+                              h(
+                                "button",
+                                {
+                                  type: "button",
+                                  className: "btn-delete",
+                                  onClick: () => handleDeleteItem(item.id),
+                                },
+                                "Delete"
+                              )
+                            )
+                          )
+                        )
+                      )
+                    )
+                  )
+            )
+          );
+        }
+
+        ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+      })();
+    </script>
+  </body>
+</html>
